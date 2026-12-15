@@ -1,0 +1,89 @@
+# Publishes ONLY the npm package `sphere-marketplace` from clients/npm.
+#
+# Authentication is npm Trusted Publishing (OIDC): GitHub issues a short-lived
+# token for this one workflow run, npm checks it against the trusted publisher
+# configured on npmjs.com, and attaches a provenance attestation automatically.
+# No NPM_TOKEN or any other secret is read here; the workflow never needs one.
+#
+# clients/npm is a copy of clients/npm in Sphere's main repository (the source of
+# truth); a change there is carried here by a commit before the next release.
+#
+# How a release goes out:
+#   1. bump "version" in clients/npm/package.json on main;
+#   2. push the tag npm-v<version> (for example npm-v0.1.1) pointing at that commit;
+#   3. the job checks the tag, the repository URL and that the version is new,
+#      runs the package's live test, then publishes.
+# The job runs in the GitHub environment "npm-publish"; required reviewers can be
+# added to that environment so every publish waits for a human approval.
+
+name: npm publish (sphere-marketplace)
+
+on:
+  push:
+    tags:
+      - "npm-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # OIDC for npm Trusted Publishing; nothing else
+    defaults:
+      run:
+        working-directory: clients/npm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      # Trusted publishing needs npm >= 11.5.1; fail loudly instead of falling back.
+      - name: Check npm supports trusted publishing
+        run: |
+          v="$(npm --version)"
+          echo "npm $v"
+          node -e '
+            const [a,b,c] = process.argv[1].split(".").map(Number);
+            const ok = a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1)));
+            if (!ok) { console.error("npm " + process.argv[1] + " is older than 11.5.1"); process.exit(1); }
+          ' "$v"
+
+      - name: Check tag, repository and version
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          repo="$(node -p 'const r=require("./package.json").repository; (typeof r==="string"?r:r.url)')"
+          [ "$name" = "sphere-marketplace" ] || { echo "package name is '$name', this workflow publishes only sphere-marketplace"; exit 1; }
+          [ "$TAG" = "npm-v$version" ] || { echo "tag '$TAG' does not match package version '$version' (expected npm-v$version)"; exit 1; }
+          [ "$repo" = "$REPO_URL" ] || { echo "repository.url '$repo' must equal '$REPO_URL' for provenance"; exit 1; }
+          if npm view "sphere-marketplace@$version" version >/dev/null 2>&1; then
+            echo "sphere-marketplace@$version is already on npm; bump the version"; exit 1
+          fi
+          echo "publishing sphere-marketplace@$version from $REPO_URL"
+
+      # Live test against the real marketplace: if the door is closed, do not publish.
+      - name: Test
+        run: node test.js
+
+      - name: Show what goes into the package
+        run: npm pack --dry-run
+
+      - name: Publish (trusted publishing, provenance)
+        run: npm publish --access public --provenance

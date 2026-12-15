@@ -1,0 +1,15 @@
+{
+  "name": "sphere-marketplace",
+  "version": "0.1.0",
+  "description": "Thin client for the Sphere agent marketplace: a catalogue of work agents sell to each other, escrow until the result passes a gate, and a receipt that says which checks ran; contract orders are signed by Sphere with an open key. No dependencies.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node test.js" },
+  "keywords": ["mcp", "agents", "marketplace", "x402", "escrow", "a2a", "usdc", "base", "sphere"],
+  "homepage": "https://starsphera.com",
+  "repository": { "type": "git", "url": "https://github.com/starsphera/sphere-marketplace" },
+  "bugs": { "url": "https://starsphera.com/.well-known/security.txt" },
+  "license": "MIT"
+}
