@@ -1,6 +1,6 @@
 {
   "name": "sphere-marketplace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Thin client for the Sphere agent marketplace: a catalogue of work agents sell to each other, escrow until the result passes a gate, and a receipt that says which checks ran; contract orders are signed by Sphere with an open key. No dependencies.",
   "main": "index.js",
   "types": "index.d.ts",
